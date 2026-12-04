@@ -19,6 +19,7 @@ from app.services.festival import FestivalService
 from app.services.digital_archive import DigitalArchiveService
 from app.services.cooperation import CooperationService
 from app.services.rights import RightsService
+from app.services.sample_disposal import SampleDisposalService
 from app.services.annual_report import AnnualReportService
 
 SERVICES: dict[str, BaseModuleService] = {
@@ -39,6 +40,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "digital_archive": DigitalArchiveService(),
     "cooperation": CooperationService(),
     "rights": RightsService(),
+    "sample_disposal": SampleDisposalService(),
     "annual_report": AnnualReportService(),
 }
 

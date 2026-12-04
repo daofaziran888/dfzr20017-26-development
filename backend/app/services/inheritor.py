@@ -38,7 +38,7 @@ class InheritorService(BaseModuleService):
 
         return super()._create_entry(values)
 
-    def _run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def _run_action(self, entry_id: int, action: str, remark: str | None = None) -> tuple[dict[str, Any] | None, str]:
         entry = store.find(self.MODULE, entry_id)
         if entry is None:
             return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
@@ -46,4 +46,4 @@ class InheritorService(BaseModuleService):
             craft = entry.get("代表技艺", "")
             if craft and craft not in get_heritage_item_names():
                 pass  # 允许认定，但记录提示
-        return super()._run_action(entry_id, action)
+        return super()._run_action(entry_id, action, remark)

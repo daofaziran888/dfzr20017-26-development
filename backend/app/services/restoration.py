@@ -28,7 +28,7 @@ class RestorationService(BaseModuleService):
                                        f"[提醒：修复对象「{target}」未关联已确认文献档案]").strip()
         return super()._create_entry(values)
 
-    def _run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def _run_action(self, entry_id: int, action: str, remark: str | None = None) -> tuple[dict[str, Any] | None, str]:
         if action == "启动修复":
             entry = store.find(self.MODULE, entry_id)
             if entry:
@@ -42,4 +42,4 @@ class RestorationService(BaseModuleService):
                 if survey_record:
                     entry["备注说明"] = (entry.get("备注说明", "") +
                                          "[参考：田野调查已记录相关病害信息]").strip()
-        return super()._run_action(entry_id, action)
+        return super()._run_action(entry_id, action, remark)

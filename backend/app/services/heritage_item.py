@@ -29,8 +29,8 @@ class HeritageItemService(BaseModuleService):
                                        f"[提醒：项目名称「{name}」已存在]").strip()
         return super()._create_entry(values)
 
-    def _run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
-        result = super()._run_action(entry_id, action)
+    def _run_action(self, entry_id: int, action: str, remark: str | None = None) -> tuple[dict[str, Any] | None, str]:
+        result = super()._run_action(entry_id, action, remark)
         if result[0] is None:
             return result
         # 项目确认后，为相关下流模块提供参考

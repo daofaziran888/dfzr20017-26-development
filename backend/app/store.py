@@ -66,6 +66,26 @@ class Store:
     def find(self, module, entry_id):
         return next((row for row in self.rows(module) if row["id"] == entry_id), None)
 
+    def update_rows(self, module, records):
+        """回写非当前事务模块的记录：有活动事务时走同一连接，否则自建事务。"""
+        active = self.active.get()
+        if active:
+            db, current, current_records = active
+            if module == current:
+                current_records[:] = records
+                return
+            db.execute(
+                "UPDATE modules SET records=? WHERE name=?",
+                (json.dumps(records, ensure_ascii=False), module),
+            )
+            return
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(
+                "UPDATE modules SET records=? WHERE name=?",
+                (json.dumps(records, ensure_ascii=False), module),
+            )
+
     def overview(self):
         with closing(self.connect()) as db:
             modules = []

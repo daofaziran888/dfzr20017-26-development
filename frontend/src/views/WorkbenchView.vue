@@ -167,8 +167,19 @@ async function submitCreate() {
 
 async function runAction(action: string, row: EntryRow) {
   errorMessage.value = ''
+  let remark: string | undefined
+  const inputLabel = meta.actionInputs?.[action]
+  if (inputLabel) {
+    const input = window.prompt(`请填写${inputLabel}`)
+    if (input === null) return
+    remark = input.trim()
+    if (!remark) {
+      errorMessage.value = `未填写${inputLabel}，操作已取消`
+      return
+    }
+  }
   try {
-    const result = await applyAction(meta.key, Number(row.id), action)
+    const result = await applyAction(meta.key, Number(row.id), action, remark)
     if (!result.ok) throw new Error(result.message)
     await reload()
   } catch (error) {

@@ -180,6 +180,44 @@ def get_cooperations_for_rights(cooperation_partner: str) -> list[dict[str, Any]
             if r.get("合作方") == cooperation_partner and r.get("status") == "已确认"]
 
 
+def get_sample_evidence_status(design_no: str) -> dict[str, Any]:
+    """按设计稿号查询留样状态，让知识产权经办人知道是否还可在现场取证。
+
+    留样只在退役状态生效（已处置）后停止对新取证开放；
+    研发先获准处置（可处置）时现场取证暂停；已取证表示证据已归档。
+    """
+    cert = next((r for r in store.rows("sample_disposal")
+                 if r.get("设计稿号") == design_no), None)
+    if cert is None:
+        return {
+            "design_no": design_no,
+            "found": False,
+            "evidence_open": True,
+            "message": "该设计稿尚未申请退役，留样在库，可申请现场取证",
+        }
+    status = cert.get("status", "")
+    evidence_open = status in ("待办", "可取证")
+    messages = {
+        "待办": "退役与取证待登记员裁决，仍可签发取证凭据",
+        "可取证": "已签发取证凭据，可预约唯一到场时段，实物留到取证结束",
+        "可处置": "研发已获准处置，现场取证已暂停",
+        "已取证": "现场取证已完成，证据已归档，等待处置",
+        "已处置": "留样已处置，退役状态已生效，停止对新取证开放",
+    }
+    return {
+        "design_no": design_no,
+        "found": True,
+        "certificate_no": cert.get("凭证编号", ""),
+        "status": status,
+        "evidence_open": evidence_open,
+        "到场时段": cert.get("到场时段", ""),
+        "申请时间": cert.get("申请时间", ""),
+        "取证时间": cert.get("取证时间", ""),
+        "处置时间": cert.get("处置时间", ""),
+        "message": messages.get(status, ""),
+    }
+
+
 # ---- 年度报告聚合 ----
 
 def aggregate_annual_data(year: str) -> dict[str, Any]:
@@ -189,6 +227,7 @@ def aggregate_annual_data(year: str) -> dict[str, Any]:
         "training", "exhibition", "survey", "endangerment", "funding",
         "audit", "documentation", "restoration", "product_dev",
         "festival", "digital_archive", "cooperation", "rights",
+        "sample_disposal",
     ]
     summary = {}
     total_confirmed = 0

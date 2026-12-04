@@ -11,6 +11,7 @@ from app.business import (
     get_inheritor_names,
     get_heritage_item_names,
     get_restoration_recommendations,
+    get_sample_evidence_status,
     get_training_quota,
     get_workshop_names,
     get_document_titles,
@@ -68,6 +69,12 @@ def training_quota(master: str) -> dict:
 def restoration_recommendations() -> list[dict]:
     """从田野调查中提取的修复建议列表。"""
     return get_restoration_recommendations()
+
+
+@router.get("/sample-evidence")
+def sample_evidence_status(design_no: str) -> dict:
+    """按设计稿号查询留样是否还可现场取证，供知识产权经办人核对。"""
+    return get_sample_evidence_status(design_no)
 
 
 @router.get("/aggregate/{year}")

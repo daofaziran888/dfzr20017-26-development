@@ -194,3 +194,85 @@ def test_heritage_skill_training_flow(client):
         "values": {"师傅姓名": "李秀兰", "徒弟姓名": "学徒A", "传授技艺": "苏绣", "学习周期": "3年"}
     })
     assert t_resp.json()["ok"] is True
+
+
+# ---- 退样处置API测试 ----
+
+def test_sample_disposal_full_flow(client):
+    """完整工作流：申请退役 -> 签发取证 -> 预约时段 -> 完成取证 -> 处置，全程幂等可核对。"""
+    client.post("/api/product_dev", json={
+        "values": {"产品名称": "苏绣丝巾", "融入技艺": "苏绣", "设计稿号": "DES-1001"}
+    })
+
+    create = lambda: client.post("/api/sample_disposal", json={
+        "values": {"设计稿号": "DES-1001", "退役申请人": "研发部王工", "处置技工": "技工赵师傅",
+                   "取证经办人": "产权经办李员"}
+    })
+    first = create().json()
+    assert first["ok"] is True
+    cert_id = first["entry"]["id"]
+    assert first["entry"]["status"] == "待办"
+    assert first["entry"]["凭证编号"]
+
+    # 重复申请退役（如关闭页面后重试）复用同一凭证
+    second = create().json()
+    assert second["entry"]["id"] == cert_id
+    listing = client.get("/api/sample_disposal", params={"设计稿号": "DES-1001"}).json()
+    assert listing["total"] == 1
+
+    def act(action, **extra):
+        resp = client.post(f"/api/sample_disposal/{cert_id}/actions",
+                           json={"action": action, **extra})
+        return resp.json()
+
+    # 未签发取证凭据不能预约时段
+    assert act("预约到场时段", remark="2026-12-04 14:00-16:00")["ok"] is False
+    # 登记员签发可取证凭据，获准人预约唯一到场时段
+    assert act("签发取证凭据")["ok"] is True
+    booked = act("预约到场时段", remark="2026-12-04 14:00-16:00")
+    assert booked["ok"] is True
+    assert booked["entry"]["到场时段"] == "2026-12-04 14:00-16:00"
+    # 实物留到取证结束，处置凭据暂不可签发
+    assert act("签发处置凭据")["ok"] is False
+    # 完成取证后时间可核对，随后处置生效
+    done = act("完成取证")
+    assert done["ok"] is True
+    assert done["entry"]["取证时间"]
+    assert done["entry"]["证据引用"].startswith("EVID-")
+    assert act("签发处置凭据")["ok"] is True
+    disposed = act("确认处置")
+    assert disposed["ok"] is True
+    assert disposed["entry"]["处置时间"] >= disposed["entry"]["取证时间"]
+    # 退役生效后停止对新取证开放
+    blocked = act("签发取证凭据")
+    assert blocked["ok"] is False
+    assert "停止对新取证开放" in blocked["message"]
+
+    # 经办人查询：已处置后不可再现场取证
+    info = client.get("/api/business/sample-evidence", params={"design_no": "DES-1001"}).json()
+    assert info["found"] is True
+    assert info["evidence_open"] is False
+
+
+def test_sample_disposal_rights_link_via_api(client):
+    """登记产权时把退样处置凭证关联到原登记草稿。"""
+    client.post("/api/rights", json={
+        "values": {"权利类型": "外观设计专利", "登记号": "REG-1001", "权利人": "苏州文化公司"}
+    })
+    client.post("/api/sample_disposal", json={
+        "values": {"设计稿号": "DES-1002", "退役申请人": "研发部王工", "处置技工": "技工赵师傅",
+                   "关联登记号": "REG-1001"}
+    })
+    listing = client.get("/api/sample_disposal", params={"设计稿号": "DES-1002"}).json()
+    cert = listing["items"][0]
+    client.post(f"/api/sample_disposal/{cert['id']}/actions", json={"action": "签发取证凭据"})
+    client.post(f"/api/sample_disposal/{cert['id']}/actions",
+                json={"action": "预约到场时段", "remark": "2026-12-04 09:00-10:00"})
+    client.post(f"/api/sample_disposal/{cert['id']}/actions", json={"action": "完成取证"})
+
+    rights_list = client.get("/api/rights", params={"登记号": "REG-1001"}).json()
+    rid = rights_list["items"][0]["id"]
+    confirmed = client.post(f"/api/rights/{rid}/actions", json={"action": "登记产权"}).json()
+    assert confirmed["ok"] is True
+    assert confirmed["entry"]["退样处置凭证"] == cert["凭证编号"]
+    assert confirmed["entry"]["证据引用"] == f"EVID-{cert['凭证编号']}"
